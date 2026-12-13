@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5f1">
+  <title>Wordwise — Context-aware synonym suggestions</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f5f1;
+      --card: #fff;
+      --ink: #20231f;
+      --muted: #777d73;
+      --line: #e4e7df;
+      --green: #315d43;
+      --green-soft: #e8f0e9;
+      --amber: #90651b;
+      --amber-soft: #fbf2df;
+      --shadow: 0 16px 48px #1c2a1b0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 15px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .shell { max-width: 1100px; margin: 0 auto; padding: 28px 24px 64px; }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 58px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 16px; font-weight: 700; letter-spacing: -.03em; }
+    .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--green); color: white; font-family: Georgia, serif; font-size: 21px; }
+    .header-note { color: var(--muted); font-size: 13px; }
+    .intro { max-width: 700px; margin: 0 auto 30px; text-align: center; }
+    .eyebrow { color: var(--green); font-size: 11px; font-weight: 750; letter-spacing: .15em; text-transform: uppercase; }
+    h1 { margin: 12px 0 10px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(38px, 6vw, 58px); font-weight: 500; letter-spacing: -.055em; line-height: 1.05; }
+    .intro p { margin: 0; color: var(--muted); font-size: 16px; }
+    .workspace { overflow: hidden; border: 1px solid var(--line); border-radius: 17px; background: var(--card); box-shadow: var(--shadow); }
+    .input-head, .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .input-head { padding: 17px 20px 0; }
+    .label { font-size: 13px; font-weight: 700; }
+    .subtle { color: var(--muted); font-size: 12px; }
+    textarea { display: block; width: 100%; min-height: 190px; padding: 14px 20px 18px; resize: vertical; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; line-height: 1.75; }
+    textarea::placeholder { color: #a8ada4; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 20px; border-top: 1px solid var(--line); background: #fcfcfa; }
+    .control-left { display: flex; align-items: center; gap: 15px; }
+    .counter { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .toggle { display: flex; align-items: center; gap: 8px; color: #555b52; font-size: 12px; cursor: pointer; }
+    .toggle input { accent-color: var(--green); }
+    .thresholds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+    .slider { display: flex; align-items: center; gap: 7px; color: #555b52; font-size: 11px; white-space: nowrap; }
+    .slider input[type="range"] { width: 84px; accent-color: var(--green); cursor: pointer; }
+    .slider output { min-width: 34px; font-variant-numeric: tabular-nums; font-weight: 650; color: #3f463d; }
+    .slider output.relaxed { color: var(--amber); }
+    .ghost { align-self: center; padding: 3px 7px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); font-size: 10px; }
+    .ghost:hover { border-color: #cdd2c8; color: #3f463d; }
+    button { border: 0; cursor: pointer; font: inherit; }
+    .primary { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 0 17px; border-radius: 9px; background: var(--green); color: #fff; font-size: 13px; font-weight: 700; transition: background .15s, transform .15s; }
+    .primary:hover { background: #254b35; transform: translateY(-1px); }
+    .primary:disabled { cursor: wait; opacity: .65; transform: none; }
+    .error { margin: 14px 2px 0; padding: 11px 14px; border: 1px solid #efd5cc; border-radius: 9px; background: #fff4f0; color: #8a392b; font-size: 13px; }
+    .results { margin-top: 30px; }
+    .results-top { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 0 2px 14px; }
+    h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 25px; font-weight: 500; letter-spacing: -.03em; }
+    .result-count { color: var(--muted); font-size: 12px; }
+    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .panel { min-width: 0; border: 1px solid var(--line); border-radius: 13px; background: var(--card); }
+    .panel-head { min-height: 49px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+    .panel-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #a6aaa1; }
+    .dot.green { background: #548564; }
+    .panel-content { min-height: 120px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.8; }
+    .empty-copy { color: #a1a69e; }
+    .verification { margin-top: 13px; padding: 13px 15px; border: 1px solid #eddfc2; border-radius: 11px; background: #fffaf0; color: #65552f; font-size: 12px; }
+    .verification strong { display: block; margin-bottom: 3px; font-size: 12px; }
+    .suggestions { display: grid; gap: 10px; margin-top: 15px; }
+    .suggestion { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+    .suggestion-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .word-pair { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; font-weight: 650; }
+    .arrow { color: #a6aaa1; }
+    .score { padding: 3px 8px; border-radius: 20px; background: var(--green-soft); color: var(--green); font-size: 11px; font-weight: 700; }
+    .score.review { background: var(--amber-soft); color: var(--amber); }
+    .sentence { margin-top: 8px; color: #666d63; font-size: 12px; }
+    .reasons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .reason { padding: 3px 7px; border: 1px solid #eceee8; border-radius: 5px; color: #747a70; font-size: 10px; }
+    .empty-results { padding: 25px; border: 1px dashed #d9ddd4; border-radius: 12px; color: var(--muted); text-align: center; font-size: 13px; }
+    .hidden { display: none !important; }
+    .spinner { width: 14px; height: 14px; border: 2px solid #ffffff70; border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    footer { margin-top: 28px; color: var(--muted); text-align: center; font-size: 11px; }
+    @media (max-width: 650px) {
+      .shell { padding: 18px 15px 40px; }
+      header { margin-bottom: 42px; }
+      .header-note { display: none; }
+      .compare { grid-template-columns: 1fr; }
+      .controls { align-items: stretch; }
+      .primary { width: 100%; }
+      .results-top { align-items: start; flex-direction: column; gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand"><span class="brand-mark">W</span> wordwise</div>
+      <span class="header-note">Thoughtful alternatives, grounded in context.</span>
+    </header>
+
+    <section class="intro">
+      <div class="eyebrow">Context-aware writing assistant</div>
+      <h1>Find the right<br>word for your sentence.</h1>
+      <p>Explore contextual alternatives without losing your original meaning.</p>
+    </section>
+
+    <form id="form" class="workspace">
+      <div class="input-head">
+        <label class="label" for="text">Your text</label>
+        <span class="subtle">Up to 100,000 characters</span>
+      </div>
+      <textarea id="text" maxlength="100000" required placeholder="Paste a sentence or a longer passage here…"></textarea>
+      <div class="controls">
+        <div class="control-left">
+          <span id="counter" class="counter">0 / 100,000</span>
+          <label class="toggle" title="Apply only suggestions that pass the engine's conservative threshold">
+            <input id="apply" type="checkbox" checked>
+            Apply high-confidence replacements
+          </label>
+        </div>
+        <div class="thresholds" role="group" aria-label="Replacement thresholds">
+          <label class="slider" title="Minimum sentence-level meaning preservation. Lower values allow riskier edits.">
+            Sentence
+            <input id="sentence-threshold" type="range" min="50" max="100" step="0.5" value="96.5">
+            <output id="sentence-value" for="sentence-threshold">0.965</output>
+          </label>
+          <label class="slider" title="Minimum word-level semantic similarity. Lower values allow less related words.">
+            Word
+            <input id="word-threshold" type="range" min="0" max="95" step="0.5" value="65">
+            <output id="word-value" for="word-threshold">0.650</output>
+          </label>
+          <button id="reset-thresholds" class="ghost" type="button" title="Restore calibrated thresholds">Reset</button>
+        </div>
+        <button id="submit" class="primary" type="submit"><span>Find suggestions</span><span aria-hidden="true">→</span></button>
+      </div>
+    </form>
+    <div id="error" class="error hidden" role="alert"></div>
+
+    <section id="results" class="results hidden" aria-live="polite">
+      <div class="results-top">
+        <h2>Your suggestions</h2>
+        <span id="result-count" class="result-count"></span>
+      </div>
+      <div class="compare">
+        <article class="panel">
+          <div class="panel-head"><div class="panel-title"><span class="dot"></span>Original</div></div>
+          <div id="original" class="panel-content"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><div class="panel-title"><span class="dot green"></span>Transformed</div></div>
+          <div id="transformed" class="panel-content"></div>
+        </article>
+      </div>
+      <div id="application-status" class="verification hidden"></div>
+      <div id="verification" class="verification hidden"></div>
+      <div id="suggestions" class="suggestions"></div>
+    </section>
+    <footer>Suggestions are generated automatically. Review edits before using them in important writing.</footer>
+  </main>
+  <script>
+    const form = document.querySelector("#form");
+    const text = document.querySelector("#text");
+    const counter = document.querySelector("#counter");
+    const submit = document.querySelector("#submit");
+    const errorBox = document.querySelector("#error");
+    const results = document.querySelector("#results");
+    const suggestionsBox = document.querySelector("#suggestions");
+    const sentenceSlider = document.querySelector("#sentence-threshold");
+    const wordSlider = document.querySelector("#word-threshold");
+    const sentenceValue = document.querySelector("#sentence-value");
+    const wordValue = document.querySelector("#word-value");
+    let calibrated = { sentence: 0.9668, word: 0.6521 };
+
+    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+
+    function syncSlider(input, output, calibratedValue) {
+      const value = Number(input.value) / 100;
+      output.textContent = value.toFixed(3);
+      output.classList.toggle("relaxed", value < calibratedValue - 0.0005);
+      output.title = output.classList.contains("relaxed")
+        ? "Below the calibrated threshold: more edits, higher risk"
+        : "At or above the calibrated threshold";
+    }
+
+    function syncThresholds() {
+      syncSlider(sentenceSlider, sentenceValue, calibrated.sentence);
+      syncSlider(wordSlider, wordValue, calibrated.word);
+    }
+
+    sentenceSlider.addEventListener("input", syncThresholds);
+    wordSlider.addEventListener("input", syncThresholds);
+
+    document.querySelector("#reset-thresholds").addEventListener("click", () => {
+      sentenceSlider.value = String(calibrated.sentence * 100);
+      wordSlider.value = String(calibrated.word * 100);
+      syncThresholds();
+    });
+
+    fetch("/config")
+      .then((response) => response.json())
+      .then((config) => {
+        calibrated = {
+          sentence: config.sentence_threshold ?? calibrated.sentence,
+          word: config.word_threshold ?? calibrated.word
+        };
+        sentenceSlider.value = String(calibrated.sentence * 100);
+        wordSlider.value = String(calibrated.word * 100);
+        syncThresholds();
+      })
+      .catch(() => syncThresholds());
+
+    text.addEventListener("input", () => {
+      counter.textContent = `${text.value.length.toLocaleString()} / 100,000`;
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const source = text.value.trim();
+      if (!source) return;
+      errorBox.classList.add("hidden");
+      results.classList.add("hidden");
+      submit.disabled = true;
+      submit.innerHTML = '<span class="spinner"></span><span>Analyzing text…</span>';
+      try {
+        const response = await fetch("/suggest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: source,
+            apply_replacements: document.querySelector("#apply").checked,
+            sentence_threshold: Number(document.querySelector("#sentence-threshold").value) / 100,
+            word_threshold: Number(document.querySelector("#word-threshold").value) / 100
+          })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "The request could not be completed.");
+        render(data);
+      } catch (error) {
+        errorBox.textContent = error.message || "Could not connect to the suggestion service.";
+        errorBox.classList.remove("hidden");
+      } finally {
+        submit.disabled = false;
+        submit.innerHTML = "<span>Find suggestions</span><span aria-hidden=\"true\">→</span>";
+      }
+    });
+
+    function render(data) {
+      document.querySelector("#original").textContent = data.original_text;
+      const transformed = document.querySelector("#transformed");
+      transformed.textContent = data.transformed_text;
+      transformed.classList.toggle("empty-copy", data.transformed_text === data.original_text);
+      const items = data.suggestions || [];
+      document.querySelector("#result-count").textContent =
+        `${items.length} alternative${items.length === 1 ? "" : "s"} found` +
+        (data.replacements?.length ? ` · ${data.replacements.length} applied` : "");
+      const verification = data.verification || {};
+      const statusBox = document.querySelector("#application-status");
+      const statuses = {
+        disabled: "Replacements are off. Review the suggestions below; the original text was left unchanged.",
+        no_candidates: "No candidates found. No eligible words had alternatives available.",
+        rejected: "Candidates were found, but none passed the calibrated confidence threshold. The original text is unchanged.",
+        applied: `${data.replacements.length} high-confidence replacement${data.replacements.length === 1 ? "" : "s"} applied. Please review the transformed text.`
+      };
+      statusBox.innerHTML = `<strong>${data.application_status === "applied" ? "Replacements applied" : "No replacements applied"}</strong>${esc(statuses[data.application_status] || statuses.disabled)}`;
+      statusBox.classList.remove("hidden");
+      const verificationBox = document.querySelector("#verification");
+      verificationBox.innerHTML =
+        `<strong>${data.review_recommended ? "Human review recommended" : "Original text preserved"}</strong>` +
+        `${esc((verification.warnings || []).join(" ")) || "No automatic replacements were made."}`;
+      verificationBox.classList.remove("hidden");
+
+      if (!items.length) {
+        suggestionsBox.innerHTML = '<div class="empty-results">No suitable alternatives found for this text. Try a different sentence or passage.</div>';
+      } else {
+        suggestionsBox.innerHTML = items.map(item => {
+          const score = Math.round((item.score || 0) * 100);
+          const reasons = (item.reasons || []).map(reason => `<span class="reason">${esc(reason)}</span>`).join("");
+          return `<article class="suggestion">
+            <div class="suggestion-top">
+              <div class="word-pair"><span>${esc(item.original)}</span><span class="arrow">→</span><span>${esc(item.candidate)}</span></div>
+              <span class="score ${item.accepted ? "" : "review"}">${score}% ${item.accepted ? "match" : "review"}</span>
+            </div>
+            <div class="sentence">${esc(item.sentence)}</div>
+            <div class="reasons">${reasons}</div>
+          </article>`;
+        }).join("");
+      }
+      results.classList.remove("hidden");
+      results.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  </script>
+</body>
+</html>
